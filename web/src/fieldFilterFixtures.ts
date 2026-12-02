@@ -143,7 +143,7 @@ export function parseFieldFilterValues(raw: string, type: FieldValueType, operat
   switch (type) {
     case 'number': return entries.map(value => value === '' ? Number.NaN : Number(value));
     case 'boolean': return entries.map(value => value === 'true');
-    case 'timestamp': return entries.map(value => `${value}Z`);
+    case 'timestamp': return entries.map(value => /(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}Z`);
     default: return entries;
   }
 }
@@ -175,9 +175,44 @@ function supportsOperator(provider: Fixture['provider'], operator: FieldFilterOp
   return (provider === 'Elasticsearch' ? commonOperators : relationalOperators).includes(operator);
 }
 
+// Compare exact instants at the supported seven-digit fractional precision.
+// Date.parse alone truncates sub-millisecond fractions and normalizes invalid dates.
+function timestampInstant(value: unknown): bigint | null {
+  if (typeof value !== 'string') return null;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,7}))?)?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!parts) return null;
+  const [, year, month, day, hour, minute, second = '00', fraction = '', offset] = parts;
+  if (year === '0000') return null;
+  const local = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
+  const utc = Date.parse(local + 'Z');
+  if (!Number.isFinite(utc) || new Date(utc).toISOString().slice(0, 19) !== local) return null;
+  const instant = Date.parse(local + offset);
+  if (!Number.isFinite(instant)) return null;
+  return BigInt(instant) * 10_000n + BigInt(fraction.padEnd(7, '0'));
+}
+
+function matchesTimestamp(actual: unknown, filter: FieldFilter): boolean {
+  const instant = timestampInstant(actual);
+  if (instant === null || fieldFilterValueError(filter)) return false;
+  const expected = filter.values.map(timestampInstant);
+  if (filter.operator === 'In') return expected.some(value => value === instant);
+  const value = expected[0];
+  if (value == null) return false;
+  switch (filter.operator) {
+    case 'Equal': return instant === value;
+    case 'NotEqual': return instant !== value;
+    case 'GreaterThan': return instant > value;
+    case 'GreaterThanOrEqual': return instant >= value;
+    case 'LessThan': return instant < value;
+    case 'LessThanOrEqual': return instant <= value;
+    default: return false;
+  }
+}
+
 function matches(actual: string | number | boolean | null | undefined, filter: FieldFilter) {
   if (filter.operator === 'IsNull') return actual === null || actual === undefined;
   if (filter.operator === 'IsNotNull') return actual !== null && actual !== undefined;
+  if (filter.type === 'timestamp') return matchesTimestamp(actual, filter);
   const expected = filter.values;
   if (actual === null || actual === undefined || expected.length === 0) return false;
   if (filter.operator === 'In') return expected.some(value => actual === value);
@@ -305,7 +340,7 @@ export function fieldFilterValueError(filter: FieldFilter) {
     if (filter.type === 'text' && (typeof value !== 'string' || value.trim().length === 0 || value.length > 256 || /[\u0000-\u001f\u007f]/.test(value))) return 'Enter valid text up to 256 characters.';
     if (filter.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) return 'Enter a finite number.';
     if (filter.type === 'boolean' && typeof value !== 'boolean') return 'Choose true or false.';
-    if (filter.type === 'timestamp' && (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,7})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(Date.parse(value)))) return 'Enter a valid timestamp with an explicit UTC offset, such as 2026-11-16T12:30Z.';
+    if (filter.type === 'timestamp' && timestampInstant(value) === null) return 'Enter a valid timestamp with an explicit UTC offset, such as 2026-11-16T12:30Z.';
   }
   return null;
 }
