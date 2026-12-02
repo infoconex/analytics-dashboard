@@ -3,7 +3,7 @@ import { calendarPresets, defaultCalendarSelection, presetLabel, resolveReportin
   type CalendarSelection, type Preset, type UtcRange } from './reportingCalendar';
 import './reportingCalendar.css';
 
-interface Props { onRangeChange?: (range: UtcRange | null) => void; }
+interface Props { onRangeChange?: (range: UtcRange | null, label: string) => void; }
 
 const zones = [...new Set(['UTC', Intl.DateTimeFormat().resolvedOptions().timeZone, 'America/Los_Angeles',
   'America/New_York', 'Europe/London', 'Europe/Paris', 'Asia/Kolkata', 'Asia/Tokyo', 'Australia/Sydney'])];
@@ -20,12 +20,12 @@ export function ReportingCalendar({ onRangeChange }: Props) {
   function apply() {
     try {
       const next = resolveReportingRange(draft, new Date());
-      setRange(next); setApplied({ ...draft }); setError(''); onRangeChange?.(next);
+      setRange(next); setApplied({ ...draft }); setError(''); onRangeChange?.(next, next ? `${presetLabel(draft.preset)} · ${draft.zone}` : 'All time');
     } catch (e) { setError(e instanceof Error ? e.message : 'Invalid reporting period.'); }
   }
   function clear() {
     const next = { ...applied, preset: 'all' as const, start: '', end: '' };
-    setDraft(next); setApplied(next); setRange(null); setError(''); onRangeChange?.(null); selector.current?.focus();
+    setDraft(next); setApplied(next); setRange(null); setError(''); onRangeChange?.(null, 'All time'); selector.current?.focus();
   }
   return <section className="reporting-calendar" aria-labelledby="reporting-period-heading">
     <h3 id="reporting-period-heading">Reporting period · {presetLabel(applied.preset)}</h3>
