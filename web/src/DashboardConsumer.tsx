@@ -108,9 +108,9 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
         <div className="dashboard-consumer-filter-content">
           <p className="dashboard-filter-handoff">Reporting periods and business filters are temporary; copied sample filter context and shared dashboard links do not include them.</p>
           {datasets.length === 0 && <p>No supported saved query-backed cards on this dashboard. Existing restrictions, if any, remain until cleared.</p>}
-          {(hasReportingTime || reportingRange !== null) && <ReportingCalendar key={calendarReset} onRangeChange={changeReportingRange} />}
+          {(hasReportingTime || reportingRange !== null) && <ReportingCalendar key={`calendar-${calendarReset}`} onRangeChange={changeReportingRange} />}
           {!hasReportingTime && <p>No approved reporting-time mapping on the current supported cards.{reportingRange ? ' The active restriction is retained until cleared.' : ''}</p>}
-          <DashboardFieldFilterBuilder key={builderReset} datasets={datasets} filters={businessFilters} onFiltersChange={changeBusinessFilters} />
+          <DashboardFieldFilterBuilder key={`business-${builderReset}`} datasets={datasets} filters={businessFilters} onFiltersChange={changeBusinessFilters} />
         </div>
       </details>
       <section className="dashboard-filter-summary" aria-label="Active dashboard selections">
