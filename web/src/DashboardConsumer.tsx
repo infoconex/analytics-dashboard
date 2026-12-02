@@ -7,7 +7,7 @@ import { DashboardFieldFilterBuilder, formatFilter } from './DashboardFieldFilte
 import { defaultConsumerFilters, toggleChannel } from './consumerFilters';
 import { summarizeSampleAvailability } from './sampleAvailability';
 import type { UtcRange } from './reportingCalendar';
-import { hasDashboardReportingTime, type FieldFilter } from './fieldFilterFixtures';
+import { getFieldFilterCapabilities, hasDashboardReportingTime, type FieldFilter } from './fieldFilterFixtures';
 import { isQueryWidget, queryWidgetProblem, type QueryContext } from './queryVisualization';
 import type { ConsumerFilters } from './consumerFilters';
 import type { DashboardWidget } from './model';
@@ -57,6 +57,14 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
     if (clearPeriod) { setReportingRange(null); setCalendarReset(value => value + 1); }
     if (nextFilters) { setBusinessFilters(nextFilters); setBuilderReset(value => value + 1); }
   }
+  function changeReportingRange(next: UtcRange | null) {
+    if (!hasQueryCards && !next && businessFilters.length === 0) guidanceDisclosure.current?.focus();
+    setReportingRange(next);
+  }
+  function changeBusinessFilters(next: FieldFilter[]) {
+    if (!hasQueryCards && !reportingRange && next.length === 0) guidanceDisclosure.current?.focus();
+    setBusinessFilters(next);
+  }
   // These controls unmount outside saved-dashboard viewing. Reset their lifted
   // selections as well so no invisible filter survives a return to the viewer.
   useEffect(() => {
@@ -89,9 +97,9 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
         <div className="dashboard-consumer-filter-content">
           <p className="dashboard-filter-handoff">Reporting periods and business filters are temporary; copied sample filter context and shared dashboard links do not include them.</p>
           {datasets.length === 0 && <p>No supported saved query-backed cards on this dashboard. Existing restrictions, if any, remain until cleared.</p>}
-          {(hasReportingTime || reportingRange !== null) && <ReportingCalendar key={calendarReset} onRangeChange={setReportingRange} />}
+          {(hasReportingTime || reportingRange !== null) && <ReportingCalendar key={calendarReset} onRangeChange={changeReportingRange} />}
           {!hasReportingTime && <p>No approved reporting-time mapping on the current supported cards.{reportingRange ? ' The active restriction is retained until cleared.' : ''}</p>}
-          <DashboardFieldFilterBuilder key={builderReset} datasets={datasets} filters={businessFilters} onFiltersChange={setBusinessFilters} />
+          <DashboardFieldFilterBuilder key={builderReset} datasets={datasets} filters={businessFilters} onFiltersChange={changeBusinessFilters} />
         </div>
       </details>
       <section className="dashboard-filter-summary" aria-label="Active dashboard selections">
@@ -99,7 +107,7 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
           {reportingRange && !hasReportingTime && ' · Not applicable to current supported cards'}</p>
         {reportingRange && <button type="button" className="field-filter-remove" onClick={() => clearFromSummary(true)}>Clear reporting period</button>}
         {businessFilters.length === 0 ? <p>No business filters.</p> : <ul>{businessFilters.map((filter, index) =>
-          <li key={`${filter.dimension}-${index}`}><span>{formatFilter(filter)}</span>
+          <li key={`${filter.dimension}-${index}`}><span>{formatFilter(filter)}{!getFieldFilterCapabilities(filter.dimension, datasets).operators.includes(filter.operator) && ' · Not applicable to current supported cards'}</span>
             <button type="button" className="field-filter-remove" aria-label={`Remove ${formatFilter(filter)}`} onClick={() => clearFromSummary(false, businessFilters.filter((_, current) => current !== index))}>Remove</button>
           </li>)}</ul>}
         {(businessFilters.length > 0 || reportingRange) && <button type="button" className="button button-light" onClick={() => clearFromSummary(true, [])}>Clear all dashboard selections</button>}
