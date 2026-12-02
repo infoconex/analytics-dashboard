@@ -1,0 +1,42 @@
+{
+  "datasets": [
+    {
+      "id": "sales",
+      "groups": [
+        "customer_id",
+        "order_status",
+        "service_tier"
+      ],
+      "sumMeasure": "amount"
+    },
+    {
+      "id": "support",
+      "groups": [
+        "customer_id",
+        "order_status"
+      ],
+      "sumMeasure": null
+    },
+    {
+      "id": "renewals",
+      "groups": [
+        "order_status"
+      ],
+      "sumMeasure": "amount"
+    },
+    {
+      "id": "inventory",
+      "groups": [
+        "category"
+      ],
+      "sumMeasure": "stock_value"
+    }
+  ],
+  "rejected": {
+    "dataset": "unknown",
+    "group": "physical_field",
+    "aggregate": "avg",
+    "measure": "physical_measure",
+    "visualization": "line"
+  }
+}
