@@ -58,6 +58,13 @@ class ChangeImpactTests(unittest.TestCase):
             impact.classify(["web/e2e/embed.spec.ts"]), {"browser", "javascript"},
         )
 
+    def test_bounded_semantic_parity_runs_both_validators(self):
+        for path in ("tests/fixtures/fictional-query-shapes.json",
+                     "src/AnalyticsDashboard.Application/FictionalQueryValidator.cs",
+                     "web/src/fieldFilterFixtures.ts"):
+            with self.subTest(path=path):
+                self.assertTrue({"backend", "frontend"} <= impact.classify([path]))
+
     def test_lockfile_adds_lab_validation(self):
         self.assertIn("lab", impact.classify(["web/package-lock.json"]))
 
