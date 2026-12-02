@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock3 } from 'lucide-react';
 import { ReportingCalendar } from './DashboardCalendarPicker';
 import { DashboardCanvas } from './DashboardCanvas';
 import { DashboardFiltersBar } from './DashboardFiltersBar';
-import { DashboardFieldFilterBuilder } from './DashboardFieldFilterBuilder';
+import { DashboardFieldFilterBuilder, formatFilter } from './DashboardFieldFilterBuilder';
 import { defaultConsumerFilters, toggleChannel } from './consumerFilters';
 import { summarizeSampleAvailability } from './sampleAvailability';
 import type { UtcRange } from './reportingCalendar';
-import type { FieldFilter } from './fieldFilterFixtures';
-import { isQueryWidget, type QueryContext } from './queryVisualization';
+import { hasDashboardReportingTime, type FieldFilter } from './fieldFilterFixtures';
+import { isQueryWidget, queryWidgetProblem, type QueryContext } from './queryVisualization';
 import type { ConsumerFilters } from './consumerFilters';
 import type { DashboardWidget } from './model';
 
@@ -39,16 +39,30 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
   const [filters, setFilters] = useState({ ...(initialFilters ?? defaultConsumerFilters) });
   const [reportingRange, setReportingRange] = useState<UtcRange | null>(null);
   const [businessFilters, setBusinessFilters] = useState<FieldFilter[]>([]);
-  const showDashboardFilters = !editing && !draftPreview && widgets.length > 0;
+  const savedViewer = !editing && !draftPreview;
+  const datasets = useMemo(() => [...new Set(widgets.flatMap(widget =>
+    isQueryWidget(widget) && !queryWidgetProblem(widget) && widget.queryDefinition ? [widget.queryDefinition.dataset] : []))], [widgets]);
+  const hasQueryCards = widgets.some(isQueryWidget);
+  const showDashboardFilters = savedViewer && (hasQueryCards || businessFilters.length > 0 || reportingRange !== null);
+  const hasReportingTime = hasDashboardReportingTime(datasets);
+  const [calendarReset, setCalendarReset] = useState(0);
+  const [builderReset, setBuilderReset] = useState(0);
+  const disclosure = useRef<HTMLElement>(null);
+  function clearFromSummary(clearPeriod: boolean, nextFilters?: FieldFilter[]) {
+    // Recover focus before removing the focused action; never toggle disclosure.
+    disclosure.current?.focus();
+    if (clearPeriod) { setReportingRange(null); setCalendarReset(value => value + 1); }
+    if (nextFilters) { setBusinessFilters(nextFilters); setBuilderReset(value => value + 1); }
+  }
   // These controls unmount outside saved-dashboard viewing. Reset their lifted
   // selections as well so no invisible filter survives a return to the viewer.
   useEffect(() => {
-    if (!showDashboardFilters) {
+    if (!savedViewer) {
       setReportingRange(null);
       setBusinessFilters(current => current.length ? [] : current);
     }
-  }, [showDashboardFilters]);
-  const queryContext: QueryContext = showDashboardFilters ? { filters: businessFilters, range: reportingRange } : { filters: [], range: null };
+  }, [savedViewer]);
+  const queryContext: QueryContext = savedViewer ? { filters: businessFilters, range: reportingRange } : { filters: [], range: null };
   const hasFilters = widgets.some(widget => !isQueryWidget(widget) && (widget.datasetKey === 'commerce' || widget.datasetKey === 'channels'));
   const availability = summarizeSampleAvailability(widgets, filters, queryContext);
   const incomplete = availability.noMatch + availability.unavailable;
@@ -63,16 +77,31 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
     {!editing && <details className="consumer-guidance"><summary>How to explore this dashboard</summary>
       <ul><li>Start with a visualization's title and “At a glance” insight when available.</li>
         <li>Choose “View data table” below a chart to see exact fictional values and use keyboard-accessible controls.</li>
-        <li>Choose the reporting period at the top of the dashboard. Select a marketing channel when available; remove its filter to see all channels.</li>
+        <li>{hasQueryCards ? 'Use Dashboard filters to choose a reporting period and compatible business filters for saved query-backed cards.' : 'Use available sample month and channel filters to explore matching aggregate sample charts.'} Select a marketing channel when available; remove its filter to see all channels.</li>
         <li>{canEdit ? 'For advanced composition, choose Edit dashboard above. Viewing and filtering never save changes.' : 'This is a read-only view; exploring and filtering never change the saved dashboard.'}</li></ul>
     </details>}
-    {showDashboardFilters && <details className="dashboard-consumer-filter">
-      <summary>Dashboard filters <span>Temporary selections for this saved dashboard</span></summary>
-      <div className="dashboard-consumer-filter-content">
-        <ReportingCalendar onRangeChange={setReportingRange} />
-        <DashboardFieldFilterBuilder filters={businessFilters} onFiltersChange={setBusinessFilters} />
-      </div>
-    </details>}
+    {showDashboardFilters && <>
+      <details className="dashboard-consumer-filter">
+        <summary ref={disclosure}>Dashboard filters <span>Temporary selections for this saved dashboard</span></summary>
+        <div className="dashboard-consumer-filter-content">
+          <p className="dashboard-filter-handoff">Reporting periods and business filters are temporary; copied sample filter context and shared dashboard links do not include them.</p>
+          {datasets.length === 0 && <p>No supported saved query-backed cards on this dashboard. Existing restrictions, if any, remain until cleared.</p>}
+          {(hasReportingTime || reportingRange !== null) && <ReportingCalendar key={calendarReset} onRangeChange={setReportingRange} />}
+          {!hasReportingTime && <p>No approved reporting-time mapping on the current supported cards.{reportingRange ? ' The active restriction is retained until cleared.' : ''}</p>}
+          <DashboardFieldFilterBuilder key={builderReset} datasets={datasets} filters={businessFilters} onFiltersChange={setBusinessFilters} />
+        </div>
+      </details>
+      <section className="dashboard-filter-summary" aria-label="Active dashboard selections">
+        <p><strong>Reporting period:</strong> {reportingRange ? `${reportingRange.start} to ${reportingRange.end} (exclusive)` : 'All time'}
+          {reportingRange && !hasReportingTime && ' · Not applicable to current supported cards'}</p>
+        {reportingRange && <button type="button" className="field-filter-remove" onClick={() => clearFromSummary(true)}>Clear reporting period</button>}
+        {businessFilters.length === 0 ? <p>No business filters.</p> : <ul>{businessFilters.map((filter, index) =>
+          <li key={`${filter.dimension}-${index}`}><span>{formatFilter(filter)}</span>
+            <button type="button" className="field-filter-remove" aria-label={`Remove ${formatFilter(filter)}`} onClick={() => clearFromSummary(false, businessFilters.filter((_, current) => current !== index))}>Remove</button>
+          </li>)}</ul>}
+        {(businessFilters.length > 0 || reportingRange) && <button type="button" className="button button-light" onClick={() => clearFromSummary(true, [])}>Clear all dashboard selections</button>}
+      </section>
+    </>}
     {hasFilters && <DashboardFiltersBar filters={filters} onChange={changeFilters} widgets={widgets} />}
     {!editing && incomplete > 0 && <section className="dashboard-availability" aria-label="Visualization availability">
       <p role="status" aria-live="polite" aria-atomic="true"><strong>Partial dashboard data:</strong> {availability.available} of {widgets.length} visualizations have usable sample records.
