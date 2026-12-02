@@ -345,13 +345,22 @@ export function fieldFilterValueError(filter: FieldFilter) {
   return null;
 }
 
-export function getFieldFilterCapabilities(dimension: string) {
+export function getFieldFilterCapabilities(dimension: string, datasets?: readonly string[]) {
   const typed = fieldFilterDimensions.find(item => item.id === dimension);
   if (!typed) return { type: null, operators: [] as FieldFilterOperator[] };
-  const mapped = fixtures.flatMap(fixture => fixture.fields
+  const mapped = fixtures.filter(fixture => !datasets || datasets.includes(fixture.id)).flatMap(fixture => fixture.fields
     .filter(field => field.dimension === dimension && field.filterable && field.type === typed.type)
     .map(field => ({ fixture, field })));
   const supported = new Set(mapped.flatMap(({ fixture, field }) => fieldFilterOperators[field.type]
     .filter(operator => supportsOperator(fixture.provider, operator))));
   return { type: typed.type, operators: fieldFilterOperators[typed.type].filter(operator => supported.has(operator)) };
+}
+
+/** Keep the canonical business type stable across dashboard composition changes. */
+export function getDashboardFilterDimensions(datasets: readonly string[]) {
+  return fieldFilterDimensions.filter(dimension => getFieldFilterCapabilities(dimension.id, datasets).operators.length > 0);
+}
+
+export function hasDashboardReportingTime(datasets: readonly string[]) {
+  return fixtures.some(fixture => datasets.includes(fixture.id) && Boolean(fixture.reportingTimeField));
 }
