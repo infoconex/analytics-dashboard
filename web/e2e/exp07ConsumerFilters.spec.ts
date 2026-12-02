@@ -137,6 +137,8 @@ test('EXP-07 unifies consumer filters and reports real per-card scope in standal
   await activeSummary.getByRole('button', { name: 'Clear reporting period' }).press('Enter');
   await expect(filterPanel.locator('summary')).toBeFocused();
   await expect(sales).toContainText('4 fictional records');
+  await expect(calendar).toHaveCount(1);
+  await expect(business).toHaveCount(1);
 
   // State boundaries: navigate in the existing standalone application rather than reload.
   await filterPanel.locator('summary').press('Enter');
@@ -181,6 +183,9 @@ test('EXP-07 unifies consumer filters and reports real per-card scope in standal
   await expect(frame.getByRole('article', { name: 'Saved sales query' })).toContainText('800');
   const embeddedCalendar = embeddedFilter.locator('.reporting-calendar');
   const embeddedSales = frame.getByRole('article', { name: 'Saved sales query' });
+  // The independently reset calendar and business builder must never duplicate.
+  await expect(embeddedCalendar).toHaveCount(1);
+  await expect(embeddedBusiness).toHaveCount(1);
   await embeddedCalendar.getByRole('combobox', { name: 'Reporting period' }).selectOption('custom');
   await embeddedCalendar.getByLabel('Start date and time', { exact: true }).fill('2026-11-10T00:00');
   await embeddedCalendar.getByLabel('End date and time (exclusive)').fill('2026-11-11T00:00');
@@ -219,5 +224,7 @@ test('EXP-07 unifies consumer filters and reports real per-card scope in standal
   await embeddedSummary.getByRole('button', { name: 'Clear reporting period' }).press('Enter');
   await expect(embeddedFilter.locator('summary')).toBeFocused();
   await expect(embeddedSales).toContainText('4 fictional records');
+  await expect(embeddedCalendar).toHaveCount(1);
+  await expect(embeddedBusiness).toHaveCount(1);
   await expect(writes).toEqual([]);
 });
