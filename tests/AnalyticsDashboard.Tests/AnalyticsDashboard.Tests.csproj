@@ -10,6 +10,9 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../fixtures/fictional-query-shapes.json" Link="fictional-query-shapes.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/AnalyticsDashboard.Api/AnalyticsDashboard.Api.csproj" />
     <ProjectReference Include="../../src/AnalyticsDashboard.Application/AnalyticsDashboard.Application.csproj" />
     <ProjectReference Include="../../src/AnalyticsDashboard.Infrastructure/AnalyticsDashboard.Infrastructure.csproj" />
