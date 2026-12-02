@@ -48,9 +48,12 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
   const [calendarReset, setCalendarReset] = useState(0);
   const [builderReset, setBuilderReset] = useState(0);
   const disclosure = useRef<HTMLElement>(null);
+  const guidanceDisclosure = useRef<HTMLElement>(null);
   function clearFromSummary(clearPeriod: boolean, nextFilters?: FieldFilter[]) {
     // Recover focus before removing the focused action; never toggle disclosure.
-    disclosure.current?.focus();
+    const remainingRange = clearPeriod ? null : reportingRange;
+    const remainingFilters = nextFilters ?? businessFilters;
+    (hasQueryCards || remainingRange || remainingFilters.length ? disclosure.current : guidanceDisclosure.current)?.focus();
     if (clearPeriod) { setReportingRange(null); setCalendarReset(value => value + 1); }
     if (nextFilters) { setBusinessFilters(nextFilters); setBuilderReset(value => value + 1); }
   }
@@ -74,7 +77,7 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
 
   return <>
     {(!editing || widgets.length > 0) && <div className="dashboard-toolbar"><div className="toolbar-left"><span className="live-indicator"><span /> Static fictional sample</span><span className="toolbar-separator" /><span className="toolbar-muted"><Clock3 size={15} /> {draftPreview ? 'Last saved revision' : 'Saved revision'} {savedRevision} · Dashboard updated {new Date(updatedAt).toLocaleDateString()}{draftPreview ? ' · Draft not saved' : ''} · Sample freshness unavailable</span></div></div>}
-    {!editing && <details className="consumer-guidance"><summary>How to explore this dashboard</summary>
+    {!editing && <details className="consumer-guidance"><summary ref={guidanceDisclosure}>How to explore this dashboard</summary>
       <ul><li>Start with a visualization's title and “At a glance” insight when available.</li>
         <li>Choose “View data table” below a chart to see exact fictional values and use keyboard-accessible controls.</li>
         <li>{hasQueryCards ? 'Use Dashboard filters to choose a reporting period and compatible business filters for saved query-backed cards.' : 'Use available sample month and channel filters to explore matching aggregate sample charts.'} Select a marketing channel when available; remove its filter to see all channels.</li>
