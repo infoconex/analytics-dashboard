@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Clock3 } from 'lucide-react';
 import { ReportingCalendar } from './DashboardCalendarPicker';
 import { DashboardCanvas } from './DashboardCanvas';
@@ -38,6 +38,7 @@ interface Props {
 export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPreview = false, editing, canEdit, onStartEdit, onRepair, onChange, onEdit, onAdd, onAddSaved, onDuplicate, onSaveToLibrary, onFiltersChange, onShareInsight, initialFilters }: Props) {
   const [filters, setFilters] = useState({ ...(initialFilters ?? defaultConsumerFilters) });
   const [reportingRange, setReportingRange] = useState<UtcRange | null>(null);
+  const [reportingLabel, setReportingLabel] = useState('All time');
   const [businessFilters, setBusinessFilters] = useState<FieldFilter[]>([]);
   const savedViewer = !editing && !draftPreview;
   const datasets = useMemo(() => [...new Set(widgets.flatMap(widget =>
@@ -49,20 +50,29 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
   const [builderReset, setBuilderReset] = useState(0);
   const disclosure = useRef<HTMLElement>(null);
   const guidanceDisclosure = useRef<HTMLElement>(null);
+  const pendingFocus = useRef<'guidance' | 'disclosure' | null>(null);
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    pendingFocus.current = null;
+    (target === 'guidance' ? guidanceDisclosure.current : disclosure.current)?.focus();
+  }, [businessFilters, reportingRange]);
   function clearFromSummary(clearPeriod: boolean, nextFilters?: FieldFilter[]) {
     // Recover focus before removing the focused action; never toggle disclosure.
     const remainingRange = clearPeriod ? null : reportingRange;
     const remainingFilters = nextFilters ?? businessFilters;
     (hasQueryCards || remainingRange || remainingFilters.length ? disclosure.current : guidanceDisclosure.current)?.focus();
-    if (clearPeriod) { setReportingRange(null); setCalendarReset(value => value + 1); }
+    if (clearPeriod) { setReportingRange(null); setReportingLabel('All time'); setCalendarReset(value => value + 1); }
     if (nextFilters) { setBusinessFilters(nextFilters); setBuilderReset(value => value + 1); }
   }
-  function changeReportingRange(next: UtcRange | null) {
-    if (!hasQueryCards && !next && businessFilters.length === 0) guidanceDisclosure.current?.focus();
+  function changeReportingRange(next: UtcRange | null, label: string) {
+    if (!next && !hasQueryCards && businessFilters.length === 0) pendingFocus.current = 'guidance';
+    else if (!next && !hasReportingTime) pendingFocus.current = 'disclosure';
     setReportingRange(next);
+    setReportingLabel(label);
   }
   function changeBusinessFilters(next: FieldFilter[]) {
-    if (!hasQueryCards && !reportingRange && next.length === 0) guidanceDisclosure.current?.focus();
+    if (!hasQueryCards && !reportingRange && next.length === 0) pendingFocus.current = 'guidance';
     setBusinessFilters(next);
   }
   // These controls unmount outside saved-dashboard viewing. Reset their lifted
@@ -70,6 +80,7 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
   useEffect(() => {
     if (!savedViewer) {
       setReportingRange(null);
+      setReportingLabel('All time');
       setBusinessFilters(current => current.length ? [] : current);
     }
   }, [savedViewer]);
@@ -103,7 +114,7 @@ export function DashboardConsumer({ widgets, updatedAt, savedRevision, draftPrev
         </div>
       </details>
       <section className="dashboard-filter-summary" aria-label="Active dashboard selections">
-        <p><strong>Reporting period:</strong> {reportingRange ? `${reportingRange.start} to ${reportingRange.end} (exclusive)` : 'All time'}
+        <p><strong>Reporting period:</strong> {reportingLabel}{reportingRange && <> · {reportingRange.start} to {reportingRange.end} (exclusive)</>}
           {reportingRange && !hasReportingTime && ' · Not applicable to current supported cards'}</p>
         {reportingRange && <button type="button" className="field-filter-remove" onClick={() => clearFromSummary(true)}>Clear reporting period</button>}
         {businessFilters.length === 0 ? <p>No business filters.</p> : <ul>{businessFilters.map((filter, index) =>
