@@ -25,25 +25,26 @@ const otherOrganizationDashboard: Dashboard = { ...dashboard, organizationId: 'o
 
 async function installReadOnlyDashboard(page: import('@playwright/test').Page) {
   const writes: string[] = [];
+  let northstarDashboard = dashboard;
   await page.route('**/api/**', route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     if (request.method() !== 'GET') writes.push(`${request.method()} ${path}`);
     if (path === '/api/identity') return route.fulfill({ json: { userId: 'sample-viewer', displayName: 'Sample Viewer' } });
     if (path === '/api/organizations') return route.fulfill({ json: [{ id: 'northstar', name: 'Northstar Commerce', role: 'viewer' }, { id: 'other', name: 'Other organization', role: 'viewer' }] });
     if (path === '/api/organizations/northstar/dashboards') return route.fulfill({ json: [dashboard, legacyDashboard, unsupportedDashboard] });
-    if (path === `/api/organizations/northstar/dashboards/${dashboardId}`) return route.fulfill({ json: dashboard });
+    if (path === `/api/organizations/northstar/dashboards/${dashboardId}`) return route.fulfill({ json: northstarDashboard });
     if (path === `/api/organizations/northstar/dashboards/${legacyId}`) return route.fulfill({ json: legacyDashboard });
     if (path === `/api/organizations/northstar/dashboards/${unsupportedId}`) return route.fulfill({ json: unsupportedDashboard });
     if (path === '/api/organizations/other/dashboards') return route.fulfill({ json: [otherOrganizationDashboard] });
     if (path === `/api/organizations/other/dashboards/${dashboardId}`) return route.fulfill({ json: otherOrganizationDashboard });
     return route.fulfill({ status: 403, json: { title: 'Forbidden' } });
   });
-  return writes;
+  return { writes, setNorthstarDashboard: (next: Dashboard) => { northstarDashboard = next; } };
 }
 
 test('EXP-07 unifies consumer filters and reports real per-card scope in standalone and embedded dashboards', async ({ page }, info) => {
   test.setTimeout(180_000);
-  const writes = await installReadOnlyDashboard(page);
+  const { writes, setNorthstarDashboard } = await installReadOnlyDashboard(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/#/organization/northstar/dashboard/${dashboardId}`);
 
@@ -171,6 +172,7 @@ test('EXP-07 unifies consumer filters and reports real per-card scope in standal
   await page.emulateMedia({ forcedColors: 'none' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/sample-host.html');
+  await expect(page.locator('#host-status')).toContainText('Reporting periods and business filters reset when switching dashboards');
   const frame = page.frameLocator('.host-frame');
   const embeddedFilter = frame.locator('.dashboard-consumer-filter');
   await expect(embeddedFilter.locator('summary')).toContainText('Dashboard filters');
@@ -226,5 +228,41 @@ test('EXP-07 unifies consumer filters and reports real per-card scope in standal
   await expect(embeddedSales).toContainText('4 fictional records');
   await expect(embeddedCalendar).toHaveCount(1);
   await expect(embeddedBusiness).toHaveCount(1);
+
+  // A definition refresh in the same embedded viewer must not discard active
+  // restrictions when the only compatible saved card disappears.
+  await embeddedFilter.locator('summary').press('Enter');
+  await embeddedBusiness.getByRole('combobox', { name: 'Business dimension' }).selectOption('customer_id');
+  await embeddedBusiness.getByRole('textbox', { name: 'Filter value' }).fill('C-102');
+  await embeddedBusiness.getByRole('button', { name: 'Apply filter' }).press('Enter');
+  await embeddedFilter.locator('summary').press('Enter');
+  await expect(embeddedSummary).toContainText('Customer is C-102');
+  setNorthstarDashboard({ ...dashboard, revision: 8, widgets: legacyDashboard.widgets });
+  await frame.getByRole('button', { name: 'Reload dashboard definition' }).click();
+  await expect(frame.getByText(/Saved revision 8/)).toBeVisible();
+  await expect(embeddedSales).toHaveCount(0);
+  await expect(embeddedSummary).toContainText('Customer is C-102');
+  await expect(embeddedSummary).toContainText('Not applicable to current supported cards');
+  await embeddedFilter.locator('summary').press('Enter');
+  await expect(embeddedBusiness.getByRole('combobox', { name: 'Business dimension' })).toHaveCount(0);
+  await embeddedFilter.locator('summary').press('Enter');
+  await embeddedSummary.getByRole('button', { name: 'Clear all dashboard selections' }).press('Enter');
+  await expect(embeddedFilter).toHaveCount(0);
+  await expect(frame.locator('.consumer-guidance summary')).toBeFocused();
+
+  // Return to the mixed dashboard and verify real host switching resets raw selections.
+  setNorthstarDashboard(dashboard);
+  await frame.getByRole('button', { name: 'Reload dashboard definition' }).click();
+  await expect(embeddedSales).toContainText('4 fictional records');
+  await embeddedFilter.locator('summary').press('Enter');
+  await embeddedBusiness.getByRole('textbox', { name: 'Filter value' }).fill('C-102');
+  await embeddedBusiness.getByRole('button', { name: 'Apply filter' }).press('Enter');
+  await expect(embeddedSales).toContainText('1 fictional record');
+  await page.getByRole('link', { name: 'Legacy only', exact: true }).click();
+  await expect(frame.getByRole('heading', { name: 'Legacy only', exact: true })).toBeVisible();
+  await expect(embeddedFilter).toHaveCount(0);
+  await page.getByRole('link', { name: 'Mixed filter scope', exact: true }).click();
+  await expect(embeddedSales).toContainText('4 fictional records');
+  await expect(embeddedSummary).toContainText('No business filters.');
   await expect(writes).toEqual([]);
 });
