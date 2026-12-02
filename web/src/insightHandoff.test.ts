@@ -59,6 +59,16 @@ describe('UX-10 insight handoff contract', () => {
     expect(note).toContain('not preserved by this link');
   });
 
+  it('explicitly excludes temporary query-backed selections from mixed-dashboard handoff notes', () => {
+    const queryWidget = { ...dashboard.widgets[0]!, datasetKey: 'fictionalQuery' as const, metricKey: 'query', dimensionKey: 'query',
+      kind: 'bar' as const, queryDefinition: { dataset: 'sales', visualization: 'bar' as const, groupByDimension: 'order_status',
+        aggregate: 'sum' as const, measureDimension: 'amount' } };
+    const mixed = { ...dashboard, widgets: [...dashboard.widgets, queryWidget] };
+    expect(dashboardHandoffNote(mixed, 'Northstar Commerce', defaultConsumerFilters, link)).toContain('not represented in this context note or the link');
+    expect(insightHandoffNote(mixed, 'Northstar Commerce', dashboard.widgets[0]!, defaultConsumerFilters, link)).toContain('not represented in this context note or the link');
+    expect(insightHandoffNote(mixed, 'Northstar Commerce', queryWidget, defaultConsumerFilters, link)).toBeNull();
+  });
+
   it('refuses to fabricate unknown insight values and does not blend rates', () => {
     const unavailable = { ...dashboard.widgets[0]!, metricKey: 'missing' };
     expect(insightHandoffNote(dashboard, 'Northstar Commerce', unavailable, defaultConsumerFilters, link)).toBeNull();
