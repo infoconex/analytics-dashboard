@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  evaluateAuthoredQueryPreviews, evaluateFieldFilters, fieldFilterValueError, getFieldFilterCapabilities, getQueryPreviewAuthoringOptions, parseFieldFilterValues,
+  evaluateAuthoredQueryPreviews, evaluateFieldFilters, fieldFilterValueError, getDashboardFilterDimensions, getFieldFilterCapabilities, hasDashboardReportingTime, getQueryPreviewAuthoringOptions, parseFieldFilterValues,
   type FieldFilter, type QueryPreviewDefinition,
 } from './fieldFilterFixtures';
 import { resolveReportingRange } from './reportingCalendar';
@@ -23,6 +23,23 @@ describe('experimental typed business-dimension filters', () => {
     expect(outcomes.find(item => item.id === 'sales')).toMatchObject({ count: 1, applied: ['order_status'] });
     expect(outcomes.find(item => item.id === 'support')).toMatchObject({ count: 1, applied: ['order_status'] });
     expect(outcomes.find(item => item.id === 'renewals')?.unapplied).toEqual([{ dimension: 'order_status', reason: 'UnsupportedOperator' }]);
+  });
+
+  it('limits choices to supported datasets without changing the canonical type or dropping existing restrictions', () => {
+    expect(getDashboardFilterDimensions([])).toEqual([]);
+    expect(getDashboardFilterDimensions(['unknown'])).toEqual([]);
+    expect(getDashboardFilterDimensions(['inventory']).map(item => item.id)).toEqual(['category', 'stock_value']);
+    expect(getDashboardFilterDimensions(['renewals']).map(item => item.id)).toEqual(['order_status', 'amount', 'ordered_at']);
+    expect(getFieldFilterCapabilities('order_status', ['renewals']).operators).not.toContain('Contains');
+    expect(getFieldFilterCapabilities('order_status', ['sales', 'renewals']).operators).toContain('Contains');
+    expect(getFieldFilterCapabilities('customer_id', ['renewals']).operators).toEqual([]);
+    expect(hasDashboardReportingTime(['inventory'])).toBe(false);
+    expect(hasDashboardReportingTime(['sales', 'inventory'])).toBe(true);
+    const restrictions = [filter('customer_id', 'text', 'Equal', 'C-101')];
+    expect(evaluateAuthoredQueryPreviews(restrictions, null).find(item => item.id === 'renewals')).toMatchObject({
+      count: 4, applied: [], unapplied: [{ dimension: 'customer_id', reason: 'IncompatibleType' }],
+    });
+    expect(restrictions).toEqual([filter('customer_id', 'text', 'Equal', 'C-101')]);
   });
 
   it('reports non-filterable mappings and leaves unrelated sample records unchanged', () => {
