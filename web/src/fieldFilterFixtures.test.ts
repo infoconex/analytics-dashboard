@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  evaluateAuthoredQueryPreviews, evaluateFieldFilters, fieldFilterValueError, getFieldFilterCapabilities, getQueryPreviewAuthoringOptions, parseFieldFilterValues,
+  evaluateAuthoredQueryPreviews, evaluateFieldFilters, fieldFilterValueError, getDashboardFilterDimensions, getFieldFilterCapabilities, hasDashboardReportingTime, getQueryPreviewAuthoringOptions, parseFieldFilterValues,
   type FieldFilter, type QueryPreviewDefinition,
 } from './fieldFilterFixtures';
 import { resolveReportingRange } from './reportingCalendar';
@@ -25,6 +25,23 @@ describe('experimental typed business-dimension filters', () => {
     expect(outcomes.find(item => item.id === 'renewals')?.unapplied).toEqual([{ dimension: 'order_status', reason: 'UnsupportedOperator' }]);
   });
 
+  it('limits choices to supported datasets without changing the canonical type or dropping existing restrictions', () => {
+    expect(getDashboardFilterDimensions([])).toEqual([]);
+    expect(getDashboardFilterDimensions(['unknown'])).toEqual([]);
+    expect(getDashboardFilterDimensions(['inventory']).map(item => item.id)).toEqual(['category', 'stock_value']);
+    expect(getDashboardFilterDimensions(['renewals']).map(item => item.id)).toEqual(['order_status', 'amount', 'ordered_at']);
+    expect(getFieldFilterCapabilities('order_status', ['renewals']).operators).not.toContain('Contains');
+    expect(getFieldFilterCapabilities('order_status', ['sales', 'renewals']).operators).toContain('Contains');
+    expect(getFieldFilterCapabilities('customer_id', ['renewals']).operators).toEqual([]);
+    expect(hasDashboardReportingTime(['inventory'])).toBe(false);
+    expect(hasDashboardReportingTime(['sales', 'inventory'])).toBe(true);
+    const restrictions = [filter('customer_id', 'text', 'Equal', 'C-101')];
+    expect(evaluateAuthoredQueryPreviews(restrictions, null).find(item => item.id === 'renewals')).toMatchObject({
+      count: 4, applied: [], unapplied: [{ dimension: 'customer_id', reason: 'IncompatibleType' }],
+    });
+    expect(restrictions).toEqual([filter('customer_id', 'text', 'Equal', 'C-101')]);
+  });
+
   it('reports non-filterable mappings and leaves unrelated sample records unchanged', () => {
     const outcomes = evaluateFieldFilters([filter('service_tier', 'text', 'Equal', 'Gold')]);
     expect(outcomes.find(item => item.id === 'sales')).toMatchObject({ count: 2, applied: ['service_tier'] });
@@ -45,6 +62,46 @@ describe('experimental typed business-dimension filters', () => {
     expect(parseFieldFilterValues('2026-11-16T12:30', 'timestamp', 'Equal')).toEqual(['2026-11-16T12:30Z']);
     expect(parseFieldFilterValues('Open\nPending', 'text', 'In')).toEqual(['Open', 'Pending']);
     expect(parseFieldFilterValues('', 'text', 'IsNull')).toEqual([]);
+  });
+
+
+  it('compares exact timestamp instants for all typed comparison operators before aggregation', () => {
+    const instant = '2026-11-18T08:15Z';
+    const cases: [FieldFilter['operator'], string[], number][] = [
+      ['Equal', [instant], 1],
+      ['Equal', ['2026-11-18T00:15:00-08:00'], 1],
+      ['NotEqual', [instant], 3],
+      ['In', ['2026-11-02T10:00Z', '2026-11-18T09:15:00+01:00'], 2],
+      ['GreaterThan', [instant], 1],
+      ['GreaterThanOrEqual', [instant], 2],
+      ['LessThan', [instant], 2],
+      ['LessThanOrEqual', [instant], 3],
+      ['LessThan', ['2026-11-18T08:15:00.0000001Z'], 3],
+      ['Equal', ['2026-11-18T08:15:00.0000001Z'], 0],
+    ];
+    for (const [operator, values, count] of cases) {
+      const predicate = filter('ordered_at', 'timestamp', operator, ...values);
+      expect(fieldFilterValueError(predicate)).toBeNull();
+      expect(evaluateFieldFilters([predicate]).find(item => item.id === 'sales')?.count).toBe(count);
+      expect(evaluateAuthoredQueryPreviews([predicate], null).find(item => item.id === 'sales')?.count).toBe(count);
+    }
+    expect(evaluateAuthoredQueryPreviews([filter('ordered_at', 'timestamp', 'Equal', instant)],
+      { start: '2026-11-18T08:15:00Z', end: '2026-11-18T08:16:00Z' }).find(item => item.id === 'sales')?.count).toBe(1);
+    expect(evaluateAuthoredQueryPreviews([filter('ordered_at', 'timestamp', 'Equal', instant)],
+      { start: '2026-11-18T08:14:00Z', end: '2026-11-18T08:15:00Z' }).find(item => item.id === 'sales')?.count).toBe(0);
+    expect(evaluateAuthoredQueryPreviews([], null).find(item => item.id === 'sales')?.count).toBe(4);
+  });
+
+  it('rejects invalid timestamps rather than normalizing dates or matching inequality', () => {
+    for (const invalid of ['2026-02-30T08:15Z', '2026-11-18T24:00Z', '2026-11-18T08:15', '2026-11-18T08:15+25:00', 'invalid']) {
+      for (const operator of ['Equal', 'NotEqual', 'In'] as const) {
+        const predicate = filter('ordered_at', 'timestamp', operator, invalid);
+        expect(fieldFilterValueError(predicate)).not.toBeNull();
+        expect(evaluateFieldFilters([predicate]).find(item => item.id === 'sales')?.count).toBe(0);
+      }
+    }
+    expect(parseFieldFilterValues('2026-11-18T08:15Z\n2026-11-18T00:15:00-08:00\n2026-11-18T08:15', 'timestamp', 'In'))
+      .toEqual(['2026-11-18T08:15Z', '2026-11-18T00:15:00-08:00', '2026-11-18T08:15Z']);
   });
 
   it('combines multiple typed predicates with AND before calculating sample results', () => {

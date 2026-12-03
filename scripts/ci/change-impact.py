@@ -34,6 +34,11 @@ def classify(paths: list[str]) -> set[str]:
             continue
         if path in SHARED or path.startswith((".github/", "scripts/")):
             return set(SUITES)
+        # Both independent validators consume the same test-only parity contract.
+        if path in ("tests/fixtures/fictional-query-shapes.json",
+                    "src/AnalyticsDashboard.Application/FictionalQueryValidator.cs",
+                    "web/src/fieldFilterFixtures.ts"):
+            selected.update(("backend", "frontend"))
         if path.startswith("src/"):
             selected.update(("backend", "browser", "integration", "csharp"))
             if path.startswith("src/AnalyticsDashboard.Infrastructure/"):

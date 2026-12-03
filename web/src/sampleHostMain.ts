@@ -175,7 +175,7 @@ function showDashboard(dashboard: HostDashboard) {
     if (link.dataset.dashboardId === dashboard.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  status.textContent = `Viewing ${dashboard.name}. Filters are kept when you switch dashboards or return from Account.`;
+  status.textContent = `Viewing ${dashboard.name}. Sample month and channel selections are kept per dashboard. Reporting periods and business filters reset when switching dashboards; returning from Account preserves the open view.`;
 }
 
 function render() {

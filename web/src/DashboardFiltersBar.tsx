@@ -4,6 +4,7 @@ import { channels } from './demoData';
 import { consumerPeriodLabels, defaultConsumerFilters, summarizeFilterImpact } from './consumerFilters';
 import type { ConsumerFilters, ConsumerPeriod } from './consumerFilters';
 import type { DashboardWidget } from './model';
+import { isQueryWidget } from './queryVisualization';
 
 interface Props {
   filters: ConsumerFilters;
@@ -48,7 +49,7 @@ export function DashboardFiltersBar({ filters, onChange, widgets }: Props) {
 
   return <section className="consumer-filters" aria-label="Sample month and channel filters">
     <div className="consumer-filters-header">
-      <div className="consumer-filters-title"><Filter size={17} aria-hidden="true" /><div><strong>Sample month and channel filters</strong><span>These apply only to matching aggregate sample charts. Use Dashboard filters above for saved query-backed cards.</span></div></div>
+      <div className="consumer-filters-title"><Filter size={17} aria-hidden="true" /><div><strong>Sample month and channel filters</strong><span>These apply only to matching aggregate sample charts.{widgets.some(isQueryWidget) && ' Use Dashboard filters above for saved query-backed cards.'}</span></div></div>
       {activeCount > 0 && <button type="button" className="reset-filters" onClick={restoreDefaults}><RotateCcw size={14} aria-hidden="true" /> {activeCount === 2 ? 'Restore default filters' : channelActive ? 'Clear channel filter' : 'Restore default period'}</button>}
     </div>
     {(hasCommerce || hasChannels || activeCount > 0) && <div className="consumer-controls">

@@ -4,6 +4,7 @@ import type { ConsumerFilters } from './consumerFilters';
 import { formatDetailedMetric } from './demoData';
 import type { Dashboard, DashboardWidget } from './model';
 import { organizationHash } from './organizationRoute';
+import { isQueryWidget } from './queryVisualization';
 import { sampleMetricContext } from './sampleInterpretation';
 
 const monthNames: Record<ConsumerFilters['period'], string> = {
@@ -29,6 +30,7 @@ export function viewingScope(filters: ConsumerFilters, widgets: ReadonlyArray<Da
 }
 
 const boundary = 'Temporary filters, selected visualizations, expanded explanations and data tables are not preserved by this link. Recipients open the latest authorized saved dashboard revision with default filters; the link does not pin a revision or grant organization access, and viewing still requires authorization for the organization.';
+const experimentalBoundary = 'Temporary reporting-period and business-filter selections for saved query-backed cards are not represented in this context note or the link.';
 const revisionBoundary = 'This note records the sender’s displayed saved revision and viewing context, not a live or automatically updated report. The link may open a newer saved revision.';
 
 export function dashboardHandoffNote(dashboard: Dashboard, organizationName: string, filters: ConsumerFilters, link: string): string {
@@ -41,6 +43,7 @@ export function dashboardHandoffNote(dashboard: Dashboard, organizationName: str
     'Viewing selections at the time this note was copied (commerce and channel filters apply independently):',
     ...viewingScope(filters, dashboard.widgets).map(item => `- ${item}`),
     'Sample records have no refresh timestamp; the dashboard save date is not data freshness.',
+    ...(dashboard.widgets.some(isQueryWidget) ? [experimentalBoundary] : []),
     boundary,
     `Open saved dashboard: ${link}`,
   ].join('\n');
@@ -75,6 +78,7 @@ export function insightHandoffNote(dashboard: Dashboard, organizationName: strin
     `Meaning: ${context.meaning}`,
     `Source: ${context.provenance}`,
     `Limits: ${context.limitation} This cannot establish causation, significance or current customer performance.`,
+    ...(dashboard.widgets.some(isQueryWidget) ? [experimentalBoundary] : []),
     boundary,
     `Open saved dashboard: ${link}`,
   ].join('\n');
