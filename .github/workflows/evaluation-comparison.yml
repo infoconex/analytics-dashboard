@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup | Node.js 24 and npm cache
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           cache: npm
@@ -34,7 +34,7 @@ jobs:
         run: bash ./scripts/ci/verify-product-comparison.sh
       - name: Evidence | Archive fictional comparison originals and review assets
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: evaluation-analytics-comparison
           path: |
