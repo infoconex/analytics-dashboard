@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  evaluateAuthoredQueryPreviews, evaluateFieldFilters, fieldFilterValueError, getDashboardFilterDimensions, getFieldFilterCapabilities, hasDashboardReportingTime, getQueryPreviewAuthoringOptions, parseFieldFilterValues,
+  evaluateAuthoredQueryPreviews, evaluateFieldFilters, fieldFilterValueError, getDashboardFilterDimensions, getFieldFilterCapabilities, hasDashboardReportingTime, getQueryPreviewAuthoringOptions, parseFieldFilterValues, queryFixtureOptions,
   type FieldFilter, type QueryPreviewDefinition,
 } from './fieldFilterFixtures';
 import { resolveReportingRange } from './reportingCalendar';
@@ -167,6 +167,18 @@ describe('experimental typed business-dimension filters', () => {
 });
 
 describe('EXP-05 bounded preview authoring', () => {
+  it('uses neutral dataset labels independently of the selected grouping', () => {
+    const expected = [
+      { id: 'sales', title: 'Sales' },
+      { id: 'support', title: 'Support' },
+      { id: 'renewals', title: 'Renewals' },
+      { id: 'inventory', title: 'Inventory' },
+    ];
+    expect(queryFixtureOptions).toEqual(expected);
+    const outcomes = evaluateAuthoredQueryPreviews([], null);
+    expect(outcomes.map(({ id, title }) => ({ id, title }))).toEqual(expected);
+  });
+
   const sales: QueryPreviewDefinition = {
     dataset: 'sales', visualization: 'bar', groupByDimension: 'customer_id', aggregate: 'sum', measureDimension: 'amount',
   };

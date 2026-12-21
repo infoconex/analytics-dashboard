@@ -50,7 +50,7 @@ const commonOperators: FieldFilterOperator[] = [
 
 const fixtures: Fixture[] = [
   {
-    id: 'sales', title: 'Sales by account', provider: 'SQL Server', measureField: 'TotalAmount', measureLabel: 'revenue',
+    id: 'sales', title: 'Sales', provider: 'SQL Server', measureField: 'TotalAmount', measureLabel: 'revenue',
     query: { dataset: 'sales', visualization: 'bar', groupByDimension: 'order_status', aggregate: 'sum', measureDimension: 'amount' }, reportingTimeField: 'OrderedAt',
     fields: [
       { dimension: 'customer_id', label: 'Customer', type: 'text', physicalField: 'CustomerId', filterable: true },
@@ -68,7 +68,7 @@ const fixtures: Fixture[] = [
     ],
   },
   {
-    id: 'support', title: 'Support by account', provider: 'PostgreSQL', measureField: 'ticket_count', measureLabel: 'tickets',
+    id: 'support', title: 'Support', provider: 'PostgreSQL', measureField: 'ticket_count', measureLabel: 'tickets',
     query: { dataset: 'support', visualization: 'bar', groupByDimension: 'order_status', aggregate: 'count' }, reportingTimeField: 'opened_at',
     fields: [
       { dimension: 'customer_id', label: 'Customer', type: 'text', physicalField: 'customer_id', filterable: true },
@@ -85,7 +85,7 @@ const fixtures: Fixture[] = [
     ],
   },
   {
-    id: 'renewals', title: 'Renewals by account', provider: 'Elasticsearch', measureField: 'renewal.value', measureLabel: 'renewal value',
+    id: 'renewals', title: 'Renewals', provider: 'Elasticsearch', measureField: 'renewal.value', measureLabel: 'renewal value',
     query: { dataset: 'renewals', visualization: 'bar', groupByDimension: 'order_status', aggregate: 'sum', measureDimension: 'amount' }, reportingTimeField: 'renewal.date',
     fields: [
       // A deliberately incompatible typed mapping shows why semantic IDs alone are not enough.
@@ -102,7 +102,7 @@ const fixtures: Fixture[] = [
     ],
   },
   {
-    id: 'inventory', title: 'Inventory by category', provider: 'SQLite', measureField: 'stock_value', measureLabel: 'stock value',
+    id: 'inventory', title: 'Inventory', provider: 'SQLite', measureField: 'stock_value', measureLabel: 'stock value',
     query: { dataset: 'inventory', visualization: 'bar', groupByDimension: 'category', aggregate: 'sum', measureDimension: 'stock_value' },
     fields: [
       { dimension: 'category', label: 'Product category', type: 'text', physicalField: 'category_name', filterable: true },
