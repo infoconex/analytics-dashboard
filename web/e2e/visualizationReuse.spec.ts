@@ -868,6 +868,7 @@ test('EXP-06 persists bounded raw query authoring and independent reusable copie
   const sumCard = page.getByRole('article', { name: 'Raw sales totals', exact: true });
   const countCard = page.getByRole('article', { name: 'Raw sales count', exact: true });
   await expect(sumCard).toContainText('4 fictional records');
+  await expect(sumCard).toContainText('Fictional raw records · Sales · SQL Server');
   await expect(countCard).toContainText('Count records by Order status');
   const filterDisclosure = page.locator('.dashboard-consumer-filter');
   await filterDisclosure.locator('summary').press('Enter');
